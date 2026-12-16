@@ -1,3 +1,5 @@
+import logging
+import time
 from collections.abc import Callable, Iterable
 from typing import TypedDict
 
@@ -9,6 +11,8 @@ from src.engines.classification import ClassificationEngine
 from src.training.trainer import Trainer
 from src.training.validator import ValidationMetrics, Validator
 
+logger = logging.getLogger(__name__)
+
 
 class TrainingHistoryEntry(TypedDict):
     """Metrics collected during one training epoch."""
@@ -18,6 +22,7 @@ class TrainingHistoryEntry(TypedDict):
     train_accuracy: float
     validation_loss: float
     validation_accuracy: float
+    epoch_duration: float
 
 
 def run_training(
@@ -33,22 +38,8 @@ def run_training(
     device: torch.device | str,
     test_loader: DataLoader[tuple[torch.Tensor, torch.Tensor]] | None = None,
 ) -> tuple[nn.Module, list[TrainingHistoryEntry], ValidationMetrics | None]:
-    """
-    Run a complete model training experiment.
+    """Run a complete model training experiment."""
 
-    Args:
-        model: Model to train.
-        train_loader: DataLoader for training data.
-        validation_loader: DataLoader for validation data.
-        epochs: Number of training epochs.
-        optimizer_factory: Factory used to create the optimizer.
-        criterion: Loss function.
-        device: Device used for computations.
-        test_loader: Optional DataLoader for final model evaluation.
-
-    Returns:
-        Trained model, training history and optional test metrics.
-    """
     if epochs <= 0:
         raise ValueError("The number of epochs must be positive.")
 
@@ -77,17 +68,36 @@ def run_training(
     history: list[TrainingHistoryEntry] = []
 
     for epoch in range(1, epochs + 1):
+        epoch_start = time.perf_counter()
+
         train_metrics = trainer.train_epoch()
         validation_metrics = validator.validate()
 
-        history.append(
-            {
-                "epoch": epoch,
-                "train_loss": train_metrics["loss"],
-                "train_accuracy": train_metrics["accuracy"],
-                "validation_loss": validation_metrics["loss"],
-                "validation_accuracy": validation_metrics["accuracy"],
-            }
+        epoch_duration = time.perf_counter() - epoch_start
+
+        epoch_metrics: TrainingHistoryEntry = {
+            "epoch": epoch,
+            "train_loss": train_metrics["loss"],
+            "train_accuracy": train_metrics["accuracy"],
+            "validation_loss": validation_metrics["loss"],
+            "validation_accuracy": validation_metrics["accuracy"],
+            "epoch_duration": epoch_duration,
+        }
+
+        history.append(epoch_metrics)
+
+        logger.info(
+            "Epoch %d/%d | "
+            "train_loss=%.4f | train_accuracy=%.4f | "
+            "validation_loss=%.4f | validation_accuracy=%.4f | "
+            "duration=%.2fs",
+            epoch,
+            epochs,
+            epoch_metrics["train_loss"],
+            epoch_metrics["train_accuracy"],
+            epoch_metrics["validation_loss"],
+            epoch_metrics["validation_accuracy"],
+            epoch_duration,
         )
 
     test_metrics = None

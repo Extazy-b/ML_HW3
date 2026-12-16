@@ -1,8 +1,9 @@
 import sys
-import torch
-import torchvision
+
 import numpy
 import sklearn
+import torch
+import torchvision
 
 print("=" * 50)
 print("PYTHON ENVIRONMENT")

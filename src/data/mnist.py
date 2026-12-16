@@ -1,5 +1,5 @@
 from torch import Generator
-from torch.utils.data import Dataset, random_split
+from torch.utils.data import Subset, random_split
 from torchvision import datasets, transforms
 
 
@@ -46,7 +46,7 @@ class MNISTDataset:
             download=download,
         )
 
-        self.test_dataset = datasets.MNIST(
+        self.test_dataset: datasets.MNIST = datasets.MNIST(
             root=root,
             train=False,
             transform=self.transform,
@@ -62,20 +62,35 @@ class MNISTDataset:
 
         generator = Generator().manual_seed(random_seed)
 
-        self.train_dataset, self.validation_dataset = random_split(
+        train_subset, validation_subset = random_split(
             train_dataset,
             [train_size, validation_size],
             generator=generator,
         )
 
-    def get_train_dataset(self) -> Dataset:
+        self.train_dataset: Subset = train_subset
+        self.validation_dataset: Subset = validation_subset
+
+    @property
+    def train_size(self) -> int:
+        return len(self.train_dataset)
+
+    @property
+    def validation_size(self) -> int:
+        return len(self.validation_dataset)
+
+    @property
+    def test_size(self) -> int:
+        return len(self.test_dataset)
+
+    def get_train_dataset(self) -> Subset:
         """Return the training dataset."""
         return self.train_dataset
 
-    def get_validation_dataset(self) -> Dataset:
+    def get_validation_dataset(self) -> Subset:
         """Return the validation dataset."""
         return self.validation_dataset
 
-    def get_test_dataset(self) -> Dataset:
+    def get_test_dataset(self) -> datasets.MNIST:
         """Return the test dataset."""
         return self.test_dataset
